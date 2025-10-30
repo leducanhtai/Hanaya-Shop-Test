@@ -1,0 +1,6 @@
+projectKey=Hanaya-Shop-Test
+serverUrl=http://localhost:9000
+serverVersion=25.10.0.114319
+dashboardUrl=http://localhost:9000/dashboard?id=Hanaya-Shop-Test
+ceTaskId=c2b1e25c-2a74-45ff-a3cb-52d2adf9459c
+ceTaskUrl=http://localhost:9000/api/ce/task?id=c2b1e25c-2a74-45ff-a3cb-52d2adf9459c
