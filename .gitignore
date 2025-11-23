@@ -11,6 +11,10 @@
 /storage/framework/
 bootstrap/cache/
 /public/images/*
+/storage
+/public/storage
+/scannerwork
+
 
 # Debug & IDE
 /.vscode/
@@ -49,6 +53,5 @@ production_ssh_key*
 # CI/CD Sensitive Files
 .env.production
 *.secret
-
-#Testing
-sonar-project.properties
+.storage
+.public
