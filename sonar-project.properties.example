@@ -1,0 +1,8 @@
+sonar.projectKey=YOUR_PROJECT_KEY
+sonar.projectName=YOUR_PROJECT_NAME
+sonar.sources=app
+sonar.tests=tests
+sonar.language=php
+sonar.php.coverage.reportPaths=storage/coverage.xml
+sonar.sourceEncoding=UTF-8
+sonar.token=YOUR_SONAR_TOKEN

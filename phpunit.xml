@@ -25,7 +25,11 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
             <exclude>tests/Feature/ExampleTest.php</exclude>
-            <exclude>tests/Feature/Auth</exclude>
+        </testsuite>
+        
+        <!-- Auth Tests - Authentication and Authorization -->
+        <testsuite name="Auth">
+            <directory>tests/Feature/Auth</directory>
         </testsuite>
         
         <!-- Fast Tests - Unit + lightweight database tests -->
@@ -39,7 +43,6 @@
             <directory>tests/Unit</directory>
             <directory>tests/Feature</directory>
             <exclude>tests/Feature/ExampleTest.php</exclude>
-            <exclude>tests/Feature/Auth</exclude>
         </testsuite>
     </testsuites>
     
@@ -60,7 +63,7 @@
         <env name="DB_PORT" value="3306"/>
         <env name="DB_DATABASE" value="hanaya_shop_test"/>
         <env name="DB_USERNAME" value="root"/>
-        <env name="DB_PASSWORD" value="123456"/>
+        <env name="DB_PASSWORD" value="1104205tP"/>
         <!-- Use separate storage for testing to avoid deleting demo images -->
         <env name="FILESYSTEM_DISK" value="testing"/>
         <env name="MAIL_MAILER" value="array"/>
@@ -68,7 +71,7 @@
         <env name="MAIL_FROM_NAME" value="Hanaya Shop Test"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="SESSION_DRIVER" value="array"/>
+        <env name="SESSION_DRIVER" value="file"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
     </php>
 </phpunit>
