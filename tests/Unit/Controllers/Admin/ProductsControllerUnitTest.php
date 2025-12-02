@@ -774,4 +774,474 @@ class ProductsControllerUnitTest extends TestCase
         Mockery::close();
         parent::tearDownAfterClass();
     }
+
+    // Additional C2 Coverage Tests for Condition/Branch Coverage
+
+    #[Test]
+    public function index_filters_by_category_id()
+    {
+        $category1 = Category::factory()->create();
+        $category2 = Category::factory()->create();
+        
+        Product::factory()->count(5)->create(['category_id' => $category1->id]);
+        Product::factory()->count(3)->create(['category_id' => $category2->id]);
+
+        $request = Request::create('/admin/products', 'GET', ['category_id' => $category1->id]);
+        $response = $this->controller->index($request);
+
+        $products = $response->getData()['products'];
+        $this->assertEquals(5, $products->total());
+    }
+
+    #[Test]
+    public function index_filters_by_low_stock()
+    {
+        Product::factory()->create(['category_id' => $this->category->id, 'stock_quantity' => 5]);
+        Product::factory()->create(['category_id' => $this->category->id, 'stock_quantity' => 15]);
+        Product::factory()->create(['category_id' => $this->category->id, 'stock_quantity' => 0]);
+
+        $request = Request::create('/admin/products', 'GET', ['stock_filter' => 'low_stock']);
+        $response = $this->controller->index($request);
+
+        $products = $response->getData()['products'];
+        $this->assertEquals(1, $products->total());
+    }
+
+    #[Test]
+    public function index_filters_by_out_of_stock()
+    {
+        Product::factory()->create(['category_id' => $this->category->id, 'stock_quantity' => 0]);
+        Product::factory()->create(['category_id' => $this->category->id, 'stock_quantity' => 5]);
+        Product::factory()->create(['category_id' => $this->category->id, 'stock_quantity' => 0]);
+
+        $request = Request::create('/admin/products', 'GET', ['stock_filter' => 'out_of_stock']);
+        $response = $this->controller->index($request);
+
+        $products = $response->getData()['products'];
+        $this->assertEquals(2, $products->total());
+    }
+
+    #[Test]
+    public function index_combines_category_and_stock_filters()
+    {
+        $category1 = Category::factory()->create();
+        $category2 = Category::factory()->create();
+        
+        Product::factory()->create(['category_id' => $category1->id, 'stock_quantity' => 0]);
+        Product::factory()->create(['category_id' => $category1->id, 'stock_quantity' => 10]);
+        Product::factory()->create(['category_id' => $category2->id, 'stock_quantity' => 0]);
+
+        $request = Request::create('/admin/products', 'GET', [
+            'category_id' => $category1->id,
+            'stock_filter' => 'out_of_stock',
+        ]);
+        $response = $this->controller->index($request);
+
+        $products = $response->getData()['products'];
+        $this->assertEquals(1, $products->total());
+    }
+
+    #[Test]
+    public function index_preserves_query_string_in_pagination()
+    {
+        Product::factory()->count(25)->create(['category_id' => $this->category->id]);
+
+        $request = Request::create('/admin/products', 'GET', [
+            'category_id' => $this->category->id,
+            'stock_filter' => 'low_stock',
+        ]);
+        $response = $this->controller->index($request);
+
+        $products = $response->getData()['products'];
+        $url = $products->url(2);
+        
+        $this->assertStringContainsString('category_id='.$this->category->id, $url);
+        $this->assertStringContainsString('stock_filter=low_stock', $url);
+    }
+
+    #[Test]
+    public function store_validates_price_minimum_value()
+    {
+        $this->expectException(ValidationException::class);
+
+        $productData = [
+            'name' => 'Test Product',
+            'descriptions' => 'Test description',
+            'price' => -10,
+            'stock_quantity' => 10,
+            'category_id' => $this->category->id,
+        ];
+        $request = Request::create('/admin/products', 'POST', $productData);
+
+        $this->controller->store($request);
+    }
+
+    #[Test]
+    public function store_validates_stock_quantity_minimum_value()
+    {
+        $this->expectException(ValidationException::class);
+
+        $productData = [
+            'name' => 'Test Product',
+            'descriptions' => 'Test description',
+            'price' => 99.99,
+            'stock_quantity' => -5,
+            'category_id' => $this->category->id,
+        ];
+        $request = Request::create('/admin/products', 'POST', $productData);
+
+        $this->controller->store($request);
+    }
+
+    #[Test]
+    public function store_validates_view_count_minimum_value()
+    {
+        $this->expectException(ValidationException::class);
+
+        $productData = [
+            'name' => 'Test Product',
+            'descriptions' => 'Test description',
+            'price' => 99.99,
+            'stock_quantity' => 10,
+            'category_id' => $this->category->id,
+            'view_count' => -1,
+        ];
+        $request = Request::create('/admin/products', 'POST', $productData);
+
+        $this->controller->store($request);
+    }
+
+    #[Test]
+    public function update_validates_price_minimum_value()
+    {
+        $this->expectException(ValidationException::class);
+
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+        $updateData = [
+            'name' => 'Updated Product',
+            'descriptions' => 'Updated description',
+            'price' => -50,
+            'stock_quantity' => 20,
+            'category_id' => $this->category->id,
+        ];
+        $request = Request::create('/admin/products/'.$product->id, 'PUT', $updateData);
+
+        $this->controller->update($request, $product->id);
+    }
+
+    #[Test]
+    public function update_validates_stock_quantity_minimum_value()
+    {
+        $this->expectException(ValidationException::class);
+
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+        $updateData = [
+            'name' => 'Updated Product',
+            'descriptions' => 'Updated description',
+            'price' => 99.99,
+            'stock_quantity' => -10,
+            'category_id' => $this->category->id,
+        ];
+        $request = Request::create('/admin/products/'.$product->id, 'PUT', $updateData);
+
+        $this->controller->update($request, $product->id);
+    }
+
+    #[Test]
+    public function show_includes_reviews_with_relationships()
+    {
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+        \App\Models\Product\Review::factory()->count(3)->create(['product_id' => $product->id]);
+
+        $request = Request::create('/admin/products/'.$product->id, 'GET');
+        $response = $this->controller->show($product->id, $request);
+
+        $reviews = $response->getData()['reviews'];
+        $this->assertEquals(3, $reviews->total());
+        $this->assertTrue($reviews->first()->relationLoaded('user'));
+        $this->assertTrue($reviews->first()->relationLoaded('order'));
+    }
+
+    #[Test]
+    public function show_paginates_reviews()
+    {
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+        \App\Models\Product\Review::factory()->count(25)->create(['product_id' => $product->id]);
+
+        $request = Request::create('/admin/products/'.$product->id, 'GET');
+        $response = $this->controller->show($product->id, $request);
+
+        $reviews = $response->getData()['reviews'];
+        $this->assertEquals(15, $reviews->perPage());
+        $this->assertEquals(25, $reviews->total());
+    }
+
+    #[Test]
+    public function show_orders_reviews_by_newest_first()
+    {
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+        
+        $oldReview = \App\Models\Product\Review::factory()->create([
+            'product_id' => $product->id,
+            'created_at' => now()->subDays(5),
+        ]);
+        $newReview = \App\Models\Product\Review::factory()->create([
+            'product_id' => $product->id,
+            'created_at' => now(),
+        ]);
+
+        $request = Request::create('/admin/products/'.$product->id, 'GET');
+        $response = $this->controller->show($product->id, $request);
+
+        $reviews = $response->getData()['reviews'];
+        $this->assertEquals($newReview->id, $reviews->first()->id);
+    }
+
+    #[Test]
+    public function show_json_includes_all_required_fields()
+    {
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+
+        $request = Request::create('/admin/products/'.$product->id, 'GET');
+        $request->headers->set('X-Requested-With', 'XMLHttpRequest');
+
+        $response = $this->controller->show($product->id, $request);
+
+        $responseData = json_decode($response->getContent(), true);
+        $this->assertArrayHasKey('success', $responseData);
+        $this->assertArrayHasKey('id', $responseData);
+        $this->assertArrayHasKey('name', $responseData);
+        $this->assertArrayHasKey('descriptions', $responseData);
+        $this->assertArrayHasKey('price', $responseData);
+        $this->assertArrayHasKey('stock_quantity', $responseData);
+        $this->assertArrayHasKey('category_name', $responseData);
+        $this->assertArrayHasKey('discount_percent', $responseData);
+        $this->assertArrayHasKey('image_url', $responseData);
+    }
+
+    #[Test]
+    public function show_throws_exception_when_product_not_found()
+    {
+        $this->expectException(ModelNotFoundException::class);
+
+        $request = Request::create('/admin/products/999', 'GET');
+        $this->controller->show(999, $request);
+    }
+
+    #[Test]
+    public function search_filters_by_category()
+    {
+        $category1 = Category::factory()->create(['name' => 'Electronics']);
+        $category2 = Category::factory()->create(['name' => 'Books']);
+        
+        Product::factory()->create([
+            'name' => 'Laptop',
+            'category_id' => $category1->id,
+        ]);
+        Product::factory()->create([
+            'name' => 'Novel',
+            'category_id' => $category2->id,
+        ]);
+
+        $request = Request::create('/admin/products/search', 'GET', [
+            'query' => '',
+            'category' => $category1->id,
+        ]);
+
+        $response = $this->controller->search($request);
+
+        $responseData = json_decode($response->getContent(), true);
+        $this->assertStringContainsString('Laptop', $responseData['html']);
+        $this->assertStringNotContainsString('Novel', $responseData['html']);
+    }
+
+    #[Test]
+    public function search_filters_by_stock_level()
+    {
+        Product::factory()->create([
+            'name' => 'In Stock Product',
+            'stock_quantity' => 50,
+            'category_id' => $this->category->id,
+        ]);
+        Product::factory()->create([
+            'name' => 'Out of Stock Product',
+            'stock_quantity' => 0,
+            'category_id' => $this->category->id,
+        ]);
+
+        $request = Request::create('/admin/products/search', 'GET', [
+            'query' => '',
+            'stock' => 'out_of_stock',
+        ]);
+
+        $response = $this->controller->search($request);
+
+        $responseData = json_decode($response->getContent(), true);
+        $this->assertStringContainsString('Out of Stock Product', $responseData['html']);
+        $this->assertStringNotContainsString('In Stock Product', $responseData['html']);
+    }
+
+    #[Test]
+    public function search_combines_query_category_and_stock_filters()
+    {
+        $category1 = Category::factory()->create();
+        $category2 = Category::factory()->create();
+        
+        Product::factory()->create([
+            'name' => 'Laravel Book',
+            'category_id' => $category1->id,
+            'stock_quantity' => 0,
+        ]);
+        Product::factory()->create([
+            'name' => 'Laravel Guide',
+            'category_id' => $category1->id,
+            'stock_quantity' => 10,
+        ]);
+        Product::factory()->create([
+            'name' => 'PHP Book',
+            'category_id' => $category2->id,
+            'stock_quantity' => 0,
+        ]);
+
+        $request = Request::create('/admin/products/search', 'GET', [
+            'query' => 'Laravel',
+            'category' => $category1->id,
+            'stock' => 'out_of_stock',
+        ]);
+
+        $response = $this->controller->search($request);
+
+        $responseData = json_decode($response->getContent(), true);
+        $this->assertStringContainsString('Laravel Book', $responseData['html']);
+        $this->assertStringNotContainsString('Laravel Guide', $responseData['html']);
+        $this->assertStringNotContainsString('PHP Book', $responseData['html']);
+    }
+
+    #[Test]
+    public function deleteReview_removes_review_successfully()
+    {
+        Cache::shouldReceive('forget')->with('admin_products_all')->once();
+
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+        $review = \App\Models\Product\Review::factory()->create(['product_id' => $product->id]);
+
+        $response = $this->controller->deleteReview($review->id);
+
+        $this->assertEquals(200, $response->getStatusCode());
+        $responseData = json_decode($response->getContent(), true);
+        $this->assertTrue($responseData['success']);
+        
+        $this->assertDatabaseMissing('reviews', ['id' => $review->id]);
+    }
+
+    #[Test]
+    public function deleteReview_clears_cache()
+    {
+        Cache::shouldReceive('forget')->with('admin_products_all')->once();
+
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+        $review = \App\Models\Product\Review::factory()->create(['product_id' => $product->id]);
+
+        $this->controller->deleteReview($review->id);
+    }
+
+    #[Test]
+    public function deleteReview_throws_exception_when_review_not_found()
+    {
+        $this->expectException(ModelNotFoundException::class);
+
+        $this->controller->deleteReview(999);
+    }
+
+    #[Test]
+    public function destroy_handles_missing_image_file_gracefully()
+    {
+        Cache::shouldReceive('forget')->with('admin_products_all')->once();
+
+        $product = Product::factory()->create([
+            'category_id' => $this->category->id,
+            'image_url' => 'nonexistent_image.jpg',
+        ]);
+
+        $response = $this->controller->destroy($product->id);
+
+        $this->assertEquals(302, $response->getStatusCode());
+        $this->assertDatabaseMissing('products', ['id' => $product->id]);
+    }
+
+    #[Test]
+    public function show_detects_ajax_with_accept_header()
+    {
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+
+        $request = Request::create('/admin/products/'.$product->id, 'GET');
+        $request->headers->set('Accept', 'application/json');
+
+        $response = $this->controller->show($product->id, $request);
+
+        $this->assertEquals(200, $response->getStatusCode());
+        $responseData = json_decode($response->getContent(), true);
+        $this->assertTrue($responseData['success']);
+    }
+
+    #[Test]
+    public function show_detects_ajax_with_query_parameter()
+    {
+        $product = Product::factory()->create(['category_id' => $this->category->id]);
+
+        $request = Request::create('/admin/products/'.$product->id.'?ajax=1', 'GET');
+
+        $response = $this->controller->show($product->id, $request);
+
+        $this->assertEquals(200, $response->getStatusCode());
+        $responseData = json_decode($response->getContent(), true);
+        $this->assertTrue($responseData['success']);
+    }
+
+    #[Test]
+    public function index_orders_products_by_newest_first()
+    {
+        $old = Product::factory()->create([
+            'category_id' => $this->category->id,
+            'created_at' => now()->subDays(10),
+        ]);
+        $new = Product::factory()->create([
+            'category_id' => $this->category->id,
+            'created_at' => now(),
+        ]);
+
+        $request = Request::create('/admin/products', 'GET');
+        $response = $this->controller->index($request);
+
+        $products = $response->getData()['products'];
+        $this->assertEquals($new->id, $products->first()->id);
+    }
+
+    #[Test]
+    public function store_accepts_all_valid_image_mime_types()
+    {
+        if (! extension_loaded('gd')) {
+            $this->markTestSkipped('GD extension is not installed.');
+        }
+
+        Cache::shouldReceive('forget')->with('admin_products_all')->times(4);
+
+        $validTypes = ['jpeg', 'png', 'jpg', 'gif'];
+
+        foreach ($validTypes as $type) {
+            $file = UploadedFile::fake()->image('product.'.$type);
+            $productData = [
+                'name' => 'Product with '.$type,
+                'descriptions' => 'Product description',
+                'price' => 149.99,
+                'stock_quantity' => 15,
+                'category_id' => $this->category->id,
+            ];
+            $request = Request::create('/admin/products', 'POST', $productData, [], ['image_url' => $file]);
+
+            $response = $this->controller->store($request);
+
+            $this->assertEquals(302, $response->getStatusCode());
+        }
+    }
 }

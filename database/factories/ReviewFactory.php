@@ -25,9 +25,9 @@ class ReviewFactory extends Factory
         return [
             'rating' => $this->faker->numberBetween(3, 5), // Mostly positive reviews
             'comment' => $this->faker->paragraph(2),
-            'product_id' => Product::inRandomOrder()->first()?->id ?? 1,
-            'order_id' => Order::inRandomOrder()->first()?->id ?? 1,
-            'user_id' => User::inRandomOrder()->first()?->id ?? 1,
+            'product_id' => Product::factory(),
+            'order_id' => Order::factory(),
+            'user_id' => User::factory(),
         ];
     }
 }

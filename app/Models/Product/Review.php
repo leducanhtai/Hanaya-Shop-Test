@@ -104,6 +104,16 @@ class Review extends Model
     ];
 
     /**
+     * Create a new factory instance for the model.
+     *
+     * @return \Illuminate\Database\Eloquent\Factories\Factory
+     */
+    protected static function newFactory()
+    {
+        return \Database\Factories\ReviewFactory::new();
+    }
+
+    /**
      * Timestamp Management
      *
      * Enables automatic timestamp management for review records.
